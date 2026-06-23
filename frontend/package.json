@@ -1,0 +1,35 @@
+{
+  "name": "tradar-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite --port 3000",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.22.0",
+    "zustand": "^4.5.2",
+    "axios": "^1.6.7",
+    "recharts": "^2.12.2",
+    "framer-motion": "^11.0.14",
+    "lucide-react": "^0.358.0",
+    "clsx": "^2.1.0",
+    "date-fns": "^3.3.1",
+    "socket.io-client": "^4.7.4",
+    "@tanstack/react-query": "^5.24.1",
+    "react-hot-toast": "^2.4.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "@vitejs/plugin-react": "^4.2.1",
+    "typescript": "^5.3.3",
+    "vite": "^5.1.4",
+    "autoprefixer": "^10.4.18",
+    "postcss": "^8.4.35",
+    "tailwindcss": "^3.4.1"
+  }
+}
