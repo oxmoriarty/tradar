@@ -1,240 +1,179 @@
+import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Bot, Play, Pause, Square, RefreshCw, Brain, Eye, Zap, Activity, MessageSquare, ChevronDown } from 'lucide-react'
+import { Bot, Eye, Brain, Zap, Activity, RefreshCw, MessageSquare, ArrowRight } from 'lucide-react'
 import { useTradingStore } from '@/stores/tradingStore'
 import { useAppStore } from '@/stores/appStore'
 import { useAgentEngine } from '@/hooks/useAgentEngine'
 import { timeAgo } from '@/lib/utils'
-import clsx from 'clsx'
 import { format } from 'date-fns'
-import { useRef, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
-const PHASE_ICONS = {
-  perception: Eye,
-  reasoning: Brain,
-  decision: Zap,
-  action: Activity,
-  monitoring: RefreshCw,
-  reflection: MessageSquare,
-}
+const PHASES = ['all','perception','reasoning','decision','action','monitoring','reflection'] as const
+type Phase = typeof PHASES[number]
 
-const PHASE_COLORS = {
-  perception: 'text-blue-400',
-  reasoning: 'text-purple-400',
-  decision: 'text-accent',
-  action: 'text-accent-green',
-  monitoring: 'text-accent-yellow',
-  reflection: 'text-pink-400',
+const PHASE_META: Record<string, { icon: any; color: string; bg: string; border: string }> = {
+  perception: { icon: Eye,           color: '#60A5FA', bg: 'rgba(59,130,246,0.08)',   border: 'rgba(59,130,246,0.2)' },
+  reasoning:  { icon: Brain,         color: '#C084FC', bg: 'rgba(168,85,247,0.08)',   border: 'rgba(168,85,247,0.2)' },
+  decision:   { icon: Zap,           color: '#7C6EFF', bg: 'rgba(124,110,255,0.08)',  border: 'rgba(124,110,255,0.2)' },
+  action:     { icon: Activity,      color: '#10D8A0', bg: 'rgba(16,216,160,0.08)',   border: 'rgba(16,216,160,0.2)' },
+  monitoring: { icon: RefreshCw,     color: '#F5A623', bg: 'rgba(245,166,35,0.08)',   border: 'rgba(245,166,35,0.2)' },
+  reflection: { icon: MessageSquare, color: '#F472B6', bg: 'rgba(244,114,182,0.08)',  border: 'rgba(244,114,182,0.2)' },
 }
-
-const PHASE_BG = {
-  perception: 'bg-blue-400/10 border-blue-400/20',
-  reasoning: 'bg-purple-400/10 border-purple-400/20',
-  decision: 'bg-accent/10 border-accent/20',
-  action: 'bg-accent-green/10 border-accent-green/20',
-  monitoring: 'bg-accent-yellow/10 border-accent-yellow/20',
-  reflection: 'bg-pink-400/10 border-pink-400/20',
-}
-
-const SEVERITY_COLORS = {
-  info: 'text-text-secondary',
-  warning: 'text-accent-yellow',
-  success: 'text-accent-green',
-  error: 'text-accent-red',
-}
+const SEV: Record<string, string> = { info: 'var(--color-text-secondary)', warning: '#F5A623', success: '#10D8A0', error: '#F0476A' }
 
 export default function Agent() {
   const { agentLogs, agentThinking, cycleCount, lastCycleAt, portfolio } = useTradingStore()
-  const { agentStatus, paperTrading } = useAppStore()
+  const { agentStatus, autonomousMode, setAutonomousMode, guardrails } = useAppStore()
   const { startAgent, stopAgent, pauseAgent } = useAgentEngine()
-  const logsEndRef = useRef<HTMLDivElement>(null)
+  const [filter, setFilter] = useState<Phase>('all')
   const [autoScroll, setAutoScroll] = useState(true)
-  const [filterPhase, setFilterPhase] = useState<string>('all')
-
+  const logsRef = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
   const isRunning = agentStatus === 'running'
 
   useEffect(() => {
-    if (autoScroll && logsEndRef.current) {
-      logsEndRef.current.scrollIntoView({ behavior: 'smooth' })
-    }
+    if (autoScroll && logsRef.current) logsRef.current.scrollTop = logsRef.current.scrollHeight
   }, [agentLogs, autoScroll])
 
-  const filteredLogs = filterPhase === 'all'
-    ? agentLogs
-    : agentLogs.filter(l => l.phase === filterPhase)
-
-  const phases = ['all', 'perception', 'reasoning', 'decision', 'action', 'monitoring', 'reflection']
+  const filtered = filter === 'all' ? agentLogs : agentLogs.filter(l => l.phase === filter)
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
-      {/* Agent Header */}
-      <div className="border-b border-border px-6 py-4 shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className={clsx(
-              'w-9 h-9 rounded-xl flex items-center justify-center border',
-              isRunning ? 'bg-accent-green/10 border-accent-green/30' : 'bg-border border-border'
-            )}>
-              <Bot size={18} className={isRunning ? 'text-accent-green' : 'text-text-muted'} />
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+      {/* Header */}
+      <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--color-border)', flexShrink: 0, background: 'var(--color-surface)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: isRunning ? 'rgba(16,216,160,0.1)' : 'var(--color-surface-2)', border: `1px solid ${isRunning ? 'rgba(16,216,160,0.25)' : 'var(--color-border)'}`, position: 'relative' }}>
+              {isRunning && <motion.div animate={{ scale: [1,1.5,1], opacity: [0.5,0,0.5] }} transition={{ duration: 2, repeat: Infinity }} style={{ position: 'absolute', inset: -4, borderRadius: 16, background: 'rgba(16,216,160,0.1)', pointerEvents: 'none' }} />}
+              <Bot size={18} color={isRunning ? '#10D8A0' : 'var(--color-text-muted)'} />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-semibold text-text-primary">Tradar Agent</h1>
-                <span className={clsx(
-                  'badge text-2xs',
-                  isRunning ? 'badge-green' : agentStatus === 'paused' ? 'badge-yellow' : 'badge-muted'
-                )}>
-                  <span className={clsx('w-1.5 h-1.5 rounded-full', isRunning ? 'bg-accent-green animate-pulse' : 'bg-current')} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 15, fontWeight: 650, color: 'var(--color-text-primary)', letterSpacing: '-0.01em' }}>Autonomous Agent</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 8px', borderRadius: 5, fontSize: 10, fontWeight: 600, background: isRunning ? 'rgba(16,216,160,0.08)' : agentStatus === 'paused' ? 'rgba(245,166,35,0.08)' : 'var(--color-surface-2)', color: isRunning ? '#10D8A0' : agentStatus === 'paused' ? '#F5A623' : 'var(--color-text-muted)', border: `1px solid ${isRunning ? 'rgba(16,216,160,0.2)' : agentStatus === 'paused' ? 'rgba(245,166,35,0.2)' : 'var(--color-border)'}` }}>
+                  <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'currentColor', animation: isRunning ? 'pulse 2s infinite' : 'none' }} />
                   {isRunning ? 'Running' : agentStatus === 'paused' ? 'Paused' : 'Idle'}
                 </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 7px', borderRadius: 5, fontSize: 9.5, fontWeight: 600, background: 'rgba(124,110,255,0.08)', color: '#7C6EFF', border: '1px solid rgba(124,110,255,0.2)' }}>
+                  Groq · Llama 3.1 8B + 3.3 70B
+                </span>
               </div>
-              <p className="text-xs text-text-muted">
-                Cycle #{cycleCount} {lastCycleAt ? `· ${timeAgo(lastCycleAt)}` : ''}
-              </p>
+              <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 1 }}>
+                Cycle #{cycleCount}{lastCycleAt ? ` · last run ${timeAgo(lastCycleAt)}` : ''} · Live Bitget data
+              </div>
             </div>
           </div>
 
-          {/* Controls */}
-          <div className="flex items-center gap-2">
-            {!isRunning && agentStatus !== 'paused' && (
-              <button onClick={startAgent} className="btn-primary text-xs h-8 px-3">
-                <Play size={12} />
-                Start Agent
-              </button>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {!autonomousMode && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 8, background: 'rgba(124,110,255,0.07)', border: '1px solid rgba(124,110,255,0.2)' }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: '#7C6EFF' }}>Copilot Mode</span>
+                <button onClick={() => navigate('/copilot')} className="btn-ghost" style={{ fontSize: 11, padding: '3px 8px', height: 'auto', color: '#7C6EFF' }}>
+                  Open
+                </button>
+              </div>
             )}
-            {agentStatus === 'paused' && (
-              <button onClick={startAgent} className="btn-primary text-xs h-8 px-3">
-                <Play size={12} />
-                Resume
-              </button>
+            {!isRunning && agentStatus !== 'paused' && autonomousMode && (
+              <button onClick={startAgent} className="btn-primary" style={{ fontSize: 12, padding: '7px 16px' }}>Start Agent</button>
+            )}
+            {agentStatus === 'paused' && autonomousMode && (
+              <button onClick={startAgent} className="btn-primary" style={{ fontSize: 12, padding: '7px 16px' }}>Resume</button>
             )}
             {isRunning && (
-              <>
-                <button onClick={pauseAgent} className="btn-secondary text-xs h-8 px-3">
-                  <Pause size={12} />
-                  Pause
-                </button>
-                <button onClick={stopAgent} className="btn-danger text-xs h-8 px-3">
-                  <Square size={12} />
-                  Stop
-                </button>
-              </>
+              <button onClick={pauseAgent} className="btn-secondary" style={{ fontSize: 12, padding: '7px 16px' }}>Pause</button>
+            )}
+            {(isRunning || agentStatus === 'paused') && (
+              <button onClick={stopAgent} className="btn-danger" style={{ fontSize: 12, padding: '7px 16px' }}>Stop</button>
             )}
           </div>
         </div>
 
-        {/* Agent Thinking */}
         <AnimatePresence>
           {agentThinking && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="mt-3 flex items-center gap-2 py-2 px-3 bg-accent/5 border border-accent/20 rounded-lg"
-            >
-              <div className="flex gap-0.5">
-                {[0, 1, 2].map(i => (
-                  <motion.div
-                    key={i}
-                    className="w-1 h-1 rounded-full bg-accent"
-                    animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1, 0.8] }}
-                    transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }}
-                  />
-                ))}
+            <motion.div initial={{ opacity: 0, height: 0, marginTop: 0 }} animate={{ opacity: 1, height: 'auto', marginTop: 10 }} exit={{ opacity: 0, height: 0, marginTop: 0 }} style={{ overflow: 'hidden' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 8, background: 'rgba(124,110,255,0.06)', border: '1px solid rgba(124,110,255,0.15)' }}>
+                <div style={{ display: 'flex', gap: 3 }}>
+                  {[0,1,2].map(i => <motion.div key={i} animate={{ opacity: [0.3,1,0.3], scale: [0.8,1,0.8] }} transition={{ duration: 1, repeat: Infinity, delay: i*0.18 }} style={{ width: 4, height: 4, borderRadius: '50%', background: '#7C6EFF' }} />)}
+                </div>
+                <span style={{ fontSize: 12, fontWeight: 500 }} className="agent-thinking">{agentThinking}</span>
               </div>
-              <span className="text-xs text-accent">{agentThinking}</span>
             </motion.div>
           )}
         </AnimatePresence>
+
+        {!autonomousMode && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ marginTop: 10, padding: '10px 14px', borderRadius: 8, background: 'rgba(124,110,255,0.05)', border: '1px solid rgba(124,110,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <MessageSquare size={13} color="#7C6EFF" />
+              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Autonomous mode is OFF. Using Copilot mode — you control trades via chat.</span>
+            </div>
+            <button onClick={() => setAutonomousMode(true)} style={{ fontSize: 11, color: '#7C6EFF', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}>
+              Enable Autonomous
+            </button>
+          </motion.div>
+        )}
       </div>
 
-      {/* Cycle Stats */}
-      <div className="grid grid-cols-4 gap-0 border-b border-border shrink-0">
+      {/* Stats row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', borderBottom: '1px solid var(--color-border)', flexShrink: 0 }}>
         {[
           { label: 'Cycles', value: cycleCount.toString() },
-          { label: 'Open Positions', value: portfolio.openPositions.toString() },
-          { label: 'Total Trades', value: portfolio.totalTrades.toString() },
-          { label: 'Win Rate', value: `${portfolio.winRate.toFixed(1)}%` },
+          { label: 'Max Positions', value: guardrails.maxPositions.toString() },
+          { label: 'Open Now', value: (portfolio.openPositions ?? 0).toString() },
+          { label: 'Win Rate', value: `${(portfolio.winRate ?? 0).toFixed(1)}%` },
+          { label: 'Total Trades', value: (portfolio.totalTrades ?? 0).toString() },
         ].map((s, i) => (
-          <div key={s.label} className={clsx('px-4 py-3 text-center', i < 3 && 'border-r border-border')}>
-            <div className="text-xs text-text-muted">{s.label}</div>
-            <div className="text-base font-semibold text-text-primary mono mt-0.5">{s.value}</div>
+          <div key={s.label} style={{ padding: '10px 16px', textAlign: 'center', borderRight: i < 4 ? '1px solid var(--color-border)' : 'none' }}>
+            <div style={{ fontSize: 10, color: 'var(--color-text-muted)', marginBottom: 3 }}>{s.label}</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--color-text-primary)', fontFamily: 'JetBrains Mono, monospace' }}>{s.value}</div>
           </div>
         ))}
       </div>
 
-      {/* Phase Filter */}
-      <div className="flex items-center gap-1 px-4 py-2 border-b border-border overflow-x-auto no-scrollbar shrink-0">
-        {phases.map(phase => (
-          <button
-            key={phase}
-            onClick={() => setFilterPhase(phase)}
-            className={clsx(
-              'px-2.5 py-1 rounded-md text-2xs font-medium capitalize whitespace-nowrap transition-all',
-              filterPhase === phase
-                ? 'bg-accent/10 text-accent border border-accent/20'
-                : 'text-text-muted hover:text-text-secondary'
-            )}
-          >
-            {phase}
-          </button>
-        ))}
-        <div className="ml-auto flex items-center gap-2 shrink-0">
-          <label className="flex items-center gap-1.5 text-2xs text-text-muted cursor-pointer">
-            <input
-              type="checkbox"
-              checked={autoScroll}
-              onChange={e => setAutoScroll(e.target.checked)}
-              className="w-3 h-3 accent-accent"
-            />
+      {/* Phase filter */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '8px 16px', borderBottom: '1px solid var(--color-border)', overflowX: 'auto', flexShrink: 0 }} className="no-scrollbar">
+        {PHASES.map(ph => {
+          const meta = PHASE_META[ph]
+          return (
+            <button key={ph} onClick={() => setFilter(ph)} style={{ padding: '4px 10px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', textTransform: 'capitalize', border: 'none', transition: 'all 0.12s', background: filter === ph ? (ph === 'all' ? '#7C6EFF' : (meta?.bg || 'rgba(124,110,255,0.1)')) : 'transparent', color: filter === ph ? (ph === 'all' ? '#fff' : (meta?.color || '#7C6EFF')) : 'var(--color-text-muted)' }}>
+              {ph}
+            </button>
+          )
+        })}
+        <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--color-text-muted)', cursor: 'pointer' }}>
+            <input type="checkbox" checked={autoScroll} onChange={e => setAutoScroll(e.target.checked)} style={{ accentColor: '#7C6EFF', width: 12, height: 12 }} />
             Auto-scroll
           </label>
         </div>
       </div>
 
-      {/* Log Feed */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-0.5 font-mono text-xs">
-        {filteredLogs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-center">
-            <Bot size={32} className="text-text-muted mb-3" />
-            <p className="text-text-muted text-sm">No activity yet</p>
-            <p className="text-text-muted text-xs mt-1">Start the agent to see the reasoning log</p>
-            <button onClick={startAgent} className="btn-primary text-xs mt-4 h-8 px-4">
-              <Play size={12} />
-              Start Agent
-            </button>
+      {/* Log feed */}
+      <div ref={logsRef} style={{ flex: 1, overflowY: 'auto', padding: '8px 12px' }} className="no-scrollbar">
+        {filtered.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 14, color: 'var(--color-text-muted)' }}>
+            <Bot size={36} color="var(--color-border)" />
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: 5 }}>No activity yet</div>
+              <div style={{ fontSize: 12 }}>{autonomousMode ? 'Start the agent to see Groq-powered reasoning' : 'Switch to Autonomous Mode to see agent activity'}</div>
+            </div>
+            {autonomousMode
+              ? <button onClick={startAgent} className="btn-primary" style={{ fontSize: 12, padding: '8px 18px' }}>Start Agent</button>
+              : <button onClick={() => setAutonomousMode(true)} className="btn-primary" style={{ fontSize: 12, padding: '8px 18px' }}>Enable Autonomous Mode</button>
+            }
           </div>
-        ) : (
-          <>
-            {[...filteredLogs].reverse().map((log, i) => {
-              const Icon = PHASE_ICONS[log.phase]
-              return (
-                <motion.div
-                  key={log.id}
-                  initial={i === 0 ? { opacity: 0, x: -8 } : false}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="flex items-start gap-2.5 py-1.5 px-2 rounded-lg hover:bg-border/30 group transition-colors"
-                >
-                  <span className="text-text-muted shrink-0 tabular-nums text-2xs pt-0.5">
-                    {format(new Date(log.timestamp), 'HH:mm:ss')}
-                  </span>
-                  <span className={clsx('shrink-0 mt-0.5', PHASE_COLORS[log.phase])}>
-                    <Icon size={10} />
-                  </span>
-                  <span className={clsx(
-                    'shrink-0 text-2xs px-1.5 py-0.5 rounded border capitalize',
-                    PHASE_BG[log.phase], PHASE_COLORS[log.phase]
-                  )}>
-                    {log.phase}
-                  </span>
-                  <span className={clsx('flex-1 leading-relaxed', SEVERITY_COLORS[log.severity])}>
-                    {log.message}
-                  </span>
-                </motion.div>
-              )
-            })}
-            <div ref={logsEndRef} />
-          </>
-        )}
+        ) : filtered.map((log, i) => {
+          const meta = PHASE_META[log.phase]
+          const Icon = meta?.icon || Activity
+          return (
+            <motion.div key={log.id} initial={i === 0 ? { opacity: 0, y: -4 } : undefined} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '5px 8px', borderRadius: 7, marginBottom: 2, transition: 'background 0.1s' }} onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--color-surface-2)'} onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}>
+              <span style={{ fontSize: 10, color: 'var(--color-text-muted)', fontFamily: 'JetBrains Mono, monospace', flexShrink: 0, paddingTop: 2, width: 54 }}>{format(new Date(log.timestamp), 'HH:mm:ss')}</span>
+              <Icon size={11} color={meta?.color || '#7C6EFF'} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 6px', borderRadius: 4, fontSize: 9, fontWeight: 600, textTransform: 'capitalize', background: meta?.bg, color: meta?.color, border: `1px solid ${meta?.border}`, flexShrink: 0 }}>{log.phase}</span>
+              <span style={{ fontSize: 11.5, color: SEV[log.severity] || 'var(--color-text-secondary)', lineHeight: 1.5, fontFamily: 'JetBrains Mono, monospace', wordBreak: 'break-word' }}>{log.message}</span>
+            </motion.div>
+          )
+        })}
       </div>
     </div>
   )

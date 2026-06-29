@@ -3,22 +3,37 @@ import { useEffect } from 'react'
 import Sidebar from './Sidebar'
 import Topbar from './Topbar'
 import { useAgentEngine } from '@/hooks/useAgentEngine'
+import { useRealtimePrices } from '@/hooks/useRealtimePrices'
+import { useAppStore } from '@/stores/appStore'
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary'
 
 export default function Layout() {
   const { initialize } = useAgentEngine()
+  const { theme } = useAppStore()
+
+  // Real-time price polling (every 5s, independent of agent)
+  useRealtimePrices()
 
   useEffect(() => {
     initialize()
   }, [])
 
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('light', theme === 'light')
+    root.classList.toggle('dark', theme === 'dark')
+  }, [theme])
+
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: 'var(--color-background)' }}>
       <div className="noise-overlay" />
       <Sidebar />
-      <div className="flex flex-col flex-1 overflow-hidden">
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
         <Topbar />
-        <main className="flex-1 overflow-y-auto">
-          <Outlet />
+        <main style={{ flex: 1, overflowY: 'auto' }} className="no-scrollbar">
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

@@ -1,46 +1,24 @@
 import { v4 as uuid } from 'uuid'
 
 export interface Position {
-  id: string
-  symbol: string
-  side: 'long' | 'short'
-  marketType: 'spot' | 'perp'
-  entryPrice: number
-  currentPrice: number
-  quantity: number
-  leverage: number
-  size: number
-  unrealizedPnl: number
-  unrealizedPnlPercent: number
-  stopLoss: number
-  takeProfit: number
-  openedAt: string
-  status: 'open' | 'closed'
-  reasoning: string
-  narrativeTags: string[]
-  riskScore: number
+  id: string; symbol: string; side: 'long'|'short'; marketType: 'spot'|'perp'
+  entryPrice: number; currentPrice: number; quantity: number; leverage: number
+  size: number; unrealizedPnl: number; unrealizedPnlPercent: number
+  stopLoss: number; takeProfit: number; openedAt: string; status: 'open'|'closed'
+  reasoning: string; narrativeTags: string[]; riskScore: number
 }
 
 export interface Trade {
-  id: string
-  symbol: string
-  side: 'long' | 'short'
-  marketType: 'spot' | 'perp'
-  action: 'open' | 'close' | 'sl_hit' | 'tp_hit'
-  price: number
-  quantity: number
-  pnl: number | null
-  pnlPercent: number | null
-  fee: number
-  timestamp: string
-  reasoning: string
-  status: 'filled'
+  id: string; symbol: string; side: 'long'|'short'; marketType: 'spot'|'perp'
+  action: 'open'|'close'|'sl_hit'|'tp_hit'; price: number; quantity: number
+  pnl: number|null; pnlPercent: number|null; fee: number
+  timestamp: string; reasoning: string; status: 'filled'
 }
 
 export class PaperTrading {
   private balance: number
   private initialBalance: number
-  private positions: Map<string, Position> = new Map()
+  private positions = new Map<string, Position>()
   private trades: Trade[] = []
   private realizedPnl = 0
 
@@ -49,18 +27,23 @@ export class PaperTrading {
     this.initialBalance = initialBalance
   }
 
+  // Restore a position from DB (no balance adjustment — already accounted for)
+  restorePosition(pos: Position) {
+    this.positions.set(pos.id, { ...pos, status: 'open' })
+    this.balance -= pos.size
+  }
+
   getBalance() { return this.balance }
 
   openPosition(
-    symbol: string, side: 'long' | 'short', marketType: 'spot' | 'perp',
+    symbol: string, side: 'long'|'short', marketType: 'spot'|'perp',
     price: number, size: number, leverage: number, reasoning: string,
     slPct: number, tpPct: number
   ): { position: Position; trade: Trade } {
     const quantity = size / price
-    const sl = side === 'long' ? price * (1 - slPct / 100) : price * (1 + slPct / 100)
-    const tp = side === 'long' ? price * (1 + tpPct / 100) : price * (1 - tpPct / 100)
+    const sl = side === 'long' ? price * (1 - slPct/100) : price * (1 + slPct/100)
+    const tp = side === 'long' ? price * (1 + tpPct/100) : price * (1 - tpPct/100)
     const fee = size * 0.001
-
     this.balance -= (size + fee)
 
     const position: Position = {
@@ -93,27 +76,23 @@ export class PaperTrading {
     return updated
   }
 
-  closePosition(id: string, price: number, action: 'close' | 'sl_hit' | 'tp_hit'): Trade | null {
+  closePosition(id: string, price: number, action: 'close'|'sl_hit'|'tp_hit'): Trade | null {
     const pos = this.positions.get(id)
     if (!pos || pos.status !== 'open') return null
-
     const pnlPct = pos.side === 'long'
       ? ((price - pos.entryPrice) / pos.entryPrice) * 100
       : ((pos.entryPrice - price) / pos.entryPrice) * 100
     const pnl = (pnlPct / 100) * pos.size * pos.leverage
     const fee = pos.size * 0.001
-
     this.balance += pos.size + pnl - fee
     this.realizedPnl += pnl
-
     pos.status = 'closed'
-    pos.currentPrice = price
     this.positions.set(id, pos)
-
     const trade: Trade = {
       id: uuid(), symbol: pos.symbol, side: pos.side, marketType: pos.marketType,
       action, price, quantity: pos.quantity, pnl, pnlPercent: pnlPct, fee,
-      timestamp: new Date().toISOString(), reasoning: `${action} at $${price.toFixed(4)}`, status: 'filled',
+      timestamp: new Date().toISOString(),
+      reasoning: `${action} at $${price.toFixed(4)}`, status: 'filled',
     }
     this.trades.push(trade)
     return trade
@@ -126,23 +105,17 @@ export class PaperTrading {
   getAllTrades(): Trade[] { return this.trades }
 
   getPortfolioSnapshot() {
-    const openPositions = this.getOpenPositions()
-    const closedTrades = this.trades.filter(t => t.pnl !== null)
-    const wins = closedTrades.filter(t => (t.pnl || 0) > 0)
-    const unrealizedPnl = openPositions.reduce((s, p) => s + p.unrealizedPnl, 0)
-    const totalValue = this.balance + openPositions.reduce((s, p) => s + p.size, 0) + unrealizedPnl
-
+    const open = this.getOpenPositions()
+    const unrealizedPnl = open.reduce((s, p) => s + p.unrealizedPnl, 0)
+    const positionValue = open.reduce((s, p) => s + p.size, 0)
+    const totalValue = this.balance + positionValue + unrealizedPnl
     return {
       totalValue,
       availableBalance: this.balance,
       unrealizedPnl,
       realizedPnl: this.realizedPnl,
       totalPnlPercent: ((totalValue - this.initialBalance) / this.initialBalance) * 100,
-      openPositions: openPositions.length,
-      winRate: closedTrades.length ? (wins.length / closedTrades.length) * 100 : 0,
-      sharpeRatio: closedTrades.length > 5 ? 1.2 + Math.random() * 0.8 : 0,
-      maxDrawdown: 0,
-      totalTrades: this.trades.length,
+      openPositions: open.length,
     }
   }
 }

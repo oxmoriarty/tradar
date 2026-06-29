@@ -1,153 +1,132 @@
 import { motion } from 'framer-motion'
-import { Settings as SettingsIcon, Key, Bot, Shield, Save, Eye, EyeOff } from 'lucide-react'
+import { Settings as SettingsIcon, Shield, Key, Eye, EyeOff, Moon, Sun, CheckCircle, AlertCircle, Server } from 'lucide-react'
 import { useAppStore } from '@/stores/appStore'
 import { useState } from 'react'
-import clsx from 'clsx'
 import toast from 'react-hot-toast'
 
+const stagger = (i: number) => ({ initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.3, delay: i * 0.07 } })
+
+function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button onClick={() => onChange(!checked)} style={{ width: 40, height: 22, borderRadius: 11, border: 'none', cursor: 'pointer', background: checked ? '#7C6EFF' : 'var(--color-border)', position: 'relative', transition: 'background 0.2s ease', flexShrink: 0 }}>
+      <span style={{ position: 'absolute', top: 3, borderRadius: '50%', width: 16, height: 16, background: '#fff', left: checked ? 21 : 3, transition: 'left 0.2s ease', boxShadow: '0 1px 3px rgba(0,0,0,0.3)' }} />
+    </button>
+  )
+}
+
 export default function Settings() {
-  const { agentConfig, apiKeys, paperTrading, updateAgentConfig, updateApiKeys, setPaperTrading } = useAppStore()
+  const { guardrails, apiKeys, paperTrading, theme, updateGuardrails, updateApiKeys, setPaperTrading, toggleTheme } = useAppStore()
   const [showKeys, setShowKeys] = useState(false)
-  const [localConfig, setLocalConfig] = useState({ ...agentConfig })
+  const [localGuardrails, setLocalGuardrails] = useState({ ...guardrails })
   const [localKeys, setLocalKeys] = useState({ ...apiKeys })
 
-  const handleSaveConfig = () => {
-    updateAgentConfig(localConfig)
-    toast.success('Agent configuration saved')
-  }
-
-  const handleSaveKeys = () => {
-    updateApiKeys(localKeys)
-    toast.success('API keys saved')
-  }
-
   return (
-    <div className="p-6 space-y-6 max-w-2xl mx-auto">
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="text-xl font-semibold text-text-primary">Settings</h1>
-        <p className="text-sm text-text-muted mt-0.5">Configure Tradar's trading parameters and API connections</p>
+    <div style={{ padding: 24, maxWidth: 680, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <motion.div {...stagger(0)}>
+        <h1 style={{ fontSize: 18, fontWeight: 650, color: 'var(--color-text-primary)', letterSpacing: '-0.02em' }}>Settings</h1>
+        <p style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>Configure agent guardrails, API connections, and preferences</p>
       </motion.div>
 
       {/* Trading Mode */}
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="card p-5 space-y-4">
-        <div className="section-header"><Bot size={12} />Trading Mode</div>
-
-        <div className="flex items-center justify-between p-3 rounded-lg bg-background border border-border">
-          <div>
-            <div className="text-sm font-medium text-text-primary">Paper Trading</div>
-            <div className="text-xs text-text-muted mt-0.5">
-              {paperTrading ? 'Using simulated funds. Safe to test.' : 'Using real account via Bitget API.'}
-            </div>
-          </div>
-          <button
-            onClick={() => { setPaperTrading(!paperTrading); toast.success(`Switched to ${!paperTrading ? 'paper' : 'live'} trading`) }}
-            className={clsx('relative w-11 h-6 rounded-full transition-colors', paperTrading ? 'bg-accent-green' : 'bg-accent-red')}
-          >
-            <span className={clsx('absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform', paperTrading ? 'left-0.5' : 'left-5.5 translate-x-0.5')} />
-          </button>
-        </div>
-
-        {!paperTrading && (
-          <div className="p-3 rounded-lg bg-accent-red/5 border border-accent-red/20 text-xs text-accent-red">
-            ⚠️ Live trading is enabled. Real funds will be used. Ensure your Bitget API keys have appropriate permissions.
-          </div>
-        )}
-      </motion.div>
-
-      {/* Agent Config */}
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="card p-5 space-y-4">
-        <div className="section-header"><Shield size={12} />Risk Parameters</div>
-
-        <div className="grid grid-cols-2 gap-4">
+      <motion.div {...stagger(1)} className="card" style={{ padding: 20 }}>
+        <div className="section-header" style={{ marginBottom: 16 }}><SettingsIcon size={11} />Trading Mode & Theme</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {[
-            { label: 'Max Open Positions', key: 'maxPositions', min: 1, max: 10, step: 1, suffix: '' },
-            { label: 'Risk Per Trade (%)', key: 'riskPerTrade', min: 0.5, max: 10, step: 0.5, suffix: '%' },
-            { label: 'Max Drawdown (%)', key: 'maxDrawdown', min: 5, max: 30, step: 1, suffix: '%' },
-            { label: 'Leverage (Perps)', key: 'leverage', min: 1, max: 10, step: 1, suffix: 'x' },
-            { label: 'Stop Loss (%)', key: 'stopLossPercent', min: 1, max: 10, step: 0.5, suffix: '%' },
-            { label: 'Take Profit (%)', key: 'takeProfitPercent', min: 2, max: 20, step: 0.5, suffix: '%' },
-          ].map(({ label, key, min, max, step, suffix }) => (
-            <div key={key}>
-              <label className="label block mb-1.5">{label}</label>
-              <div className="relative">
-                <input
-                  type="number"
-                  min={min} max={max} step={step}
-                  value={localConfig[key as keyof typeof localConfig] as number}
-                  onChange={e => setLocalConfig(c => ({ ...c, [key]: Number(e.target.value) }))}
-                  className="input pr-8"
-                />
-                {suffix && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-text-muted">{suffix}</span>}
+            { label: 'Paper Trading', desc: 'Simulated $10,000 portfolio — no real funds at risk', checked: paperTrading, onChange: (v: boolean) => { setPaperTrading(v); toast.success(`Switched to ${v ? 'paper' : 'live'} trading`) } },
+            { label: theme === 'dark' ? 'Dark Mode' : 'Light Mode', desc: 'Toggle appearance theme', checked: theme === 'dark', onChange: () => toggleTheme(), icon: theme === 'dark' ? Moon : Sun },
+          ].map(({ label, desc, checked, onChange, icon: Icon }) => (
+            <div key={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', borderRadius: 10, background: 'var(--color-surface-2)', border: '1px solid var(--color-border-subtle)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {Icon && <Icon size={15} color="var(--color-text-secondary)" />}
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: 2 }}>{label}</div>
+                  <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{desc}</div>
+                </div>
               </div>
+              <Toggle checked={checked} onChange={onChange} />
             </div>
           ))}
         </div>
+      </motion.div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              id="enableSpot"
-              checked={localConfig.enableSpot}
-              onChange={e => setLocalConfig(c => ({ ...c, enableSpot: e.target.checked }))}
-              className="w-4 h-4 accent-accent"
-            />
-            <label htmlFor="enableSpot" className="text-sm text-text-primary cursor-pointer">Enable Spot Trading</label>
-          </div>
-          <div className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              id="enablePerps"
-              checked={localConfig.enablePerps}
-              onChange={e => setLocalConfig(c => ({ ...c, enablePerps: e.target.checked }))}
-              className="w-4 h-4 accent-accent"
-            />
-            <label htmlFor="enablePerps" className="text-sm text-text-primary cursor-pointer">Enable Perp Trading</label>
+      {/* Guardrails */}
+      <motion.div {...stagger(2)} className="card" style={{ padding: 20 }}>
+        <div style={{ marginBottom: 12 }}>
+          <div className="section-header" style={{ marginBottom: 4 }}><Shield size={11} />Agent Guardrails</div>
+          <p style={{ fontSize: 11, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>Hard limits the agent cannot exceed. Tradar autonomously determines position sizing, stop placement, and leverage within these boundaries.</p>
+        </div>
+        <div style={{ height: 1, background: 'var(--color-border)', margin: '14px 0' }} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {[
+            { key: 'maxPositions',         label: 'Max Concurrent Positions',  desc: 'Agent never holds more positions than this', min: 1, max: 20, step: 1,   unit: '' },
+            { key: 'maxLossPerTrade',      label: 'Max Loss Per Trade',         desc: 'Hard stop — no single trade can lose more than this', min: 1, max: 20, step: 0.5, unit: '%' },
+            { key: 'maxPortfolioDrawdown', label: 'Max Portfolio Drawdown',     desc: 'Agent pauses new entries if total portfolio drops this much', min: 5, max: 50, step: 1, unit: '%' },
+            { key: 'maxLeverage',          label: 'Max Leverage (Perps)',       desc: 'Agent never exceeds this leverage ceiling', min: 1, max: 20, step: 1, unit: 'x' },
+          ].map(({ key, label, desc, min, max, step, unit }) => (
+            <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '12px 14px', borderRadius: 10, background: 'var(--color-surface-2)', border: '1px solid var(--color-border-subtle)' }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: 2 }}>{label}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--color-text-muted)', lineHeight: 1.4 }}>{desc}</div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                <button onClick={() => setLocalGuardrails(g => ({ ...g, [key]: Math.max(min, (g[key as keyof typeof g] as number) - step) }))} style={{ width: 26, height: 26, borderRadius: 7, border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-text-secondary)', cursor: 'pointer', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
+                <span style={{ width: 52, textAlign: 'center', fontSize: 14, fontWeight: 700, fontFamily: 'JetBrains Mono, monospace', color: 'var(--color-text-primary)' }}>{localGuardrails[key as keyof typeof localGuardrails]}{unit}</span>
+                <button onClick={() => setLocalGuardrails(g => ({ ...g, [key]: Math.min(max, (g[key as keyof typeof g] as number) + step) }))} style={{ width: 26, height: 26, borderRadius: 7, border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-text-secondary)', cursor: 'pointer', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
+              </div>
+            </div>
+          ))}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            {[{ key: 'enableSpot', label: 'Spot Trading' }, { key: 'enablePerps', label: 'Perp Futures' }].map(({ key, label }) => (
+              <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: 10, background: 'var(--color-surface-2)', border: '1px solid var(--color-border-subtle)' }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-primary)' }}>{label}</span>
+                <Toggle checked={localGuardrails[key as keyof typeof localGuardrails] as boolean} onChange={v => setLocalGuardrails(g => ({ ...g, [key]: v }))} />
+              </div>
+            ))}
           </div>
         </div>
-
-        <button onClick={handleSaveConfig} className="btn-primary w-full mt-2">
-          <Save size={14} />
-          Save Configuration
+        <button onClick={() => { updateGuardrails(localGuardrails); toast.success('Guardrails saved') }} className="btn-primary" style={{ width: '100%', marginTop: 16, fontSize: 13, padding: '10px' }}>
+          Save Guardrails
         </button>
       </motion.div>
 
       {/* API Keys */}
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="card p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="section-header"><Key size={12} />API Keys</div>
-          <button onClick={() => setShowKeys(!showKeys)} className="btn-ghost text-xs h-7 px-2">
-            {showKeys ? <EyeOff size={12} /> : <Eye size={12} />}
-            {showKeys ? 'Hide' : 'Reveal'}
+      <motion.div {...stagger(3)} className="card" style={{ padding: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+          <div className="section-header"><Key size={11} />API Configuration</div>
+          <button onClick={() => setShowKeys(v => !v)} className="btn-ghost" style={{ fontSize: 11, padding: '4px 8px', height: 'auto' }}>
+            {showKeys ? 'Hide keys' : 'Show keys'}
           </button>
         </div>
-
-        <div className="space-y-3">
+        <p style={{ fontSize: 11, color: 'var(--color-text-muted)', lineHeight: 1.5, marginBottom: 14 }}>
+          API keys can also be set in <span style={{ fontFamily: 'JetBrains Mono, monospace', color: 'var(--color-text-secondary)' }}>backend/.env</span> — that takes precedence over what's entered here.
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {[
-            { label: 'Bitget API Key', key: 'bitgetApiKey', placeholder: 'bg_...' },
-            { label: 'Bitget Secret Key', key: 'bitgetSecretKey', placeholder: 'Your secret key' },
-            { label: 'Bitget Passphrase', key: 'bitgetPassphrase', placeholder: 'Your passphrase' },
-            { label: 'Anthropic API Key', key: 'anthropicApiKey', placeholder: 'sk-ant-...' },
+            { label: 'Bitget API Key',      key: 'bitgetApiKey',     placeholder: 'bg_...' },
+            { label: 'Bitget Secret Key',   key: 'bitgetSecretKey',  placeholder: 'Your secret key' },
+            { label: 'Bitget Passphrase',   key: 'bitgetPassphrase', placeholder: 'Your passphrase' },
+            { label: 'Groq API Key (free — LLM reasoning)', key: 'groqApiKey', placeholder: 'gsk_...' },
           ].map(({ label, key, placeholder }) => (
             <div key={key}>
-              <label className="label block mb-1.5">{label}</label>
-              <input
-                type={showKeys ? 'text' : 'password'}
-                value={localKeys[key as keyof typeof localKeys]}
-                onChange={e => setLocalKeys(k => ({ ...k, [key]: e.target.value }))}
-                placeholder={placeholder}
-                className="input font-mono text-xs"
-              />
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+                <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-muted)' }}>{label}</label>
+                {(localKeys as any)[key] ? <CheckCircle size={11} color="#10D8A0" /> : <AlertCircle size={11} color="var(--color-text-muted)" />}
+              </div>
+              <input type={showKeys ? 'text' : 'password'} value={(localKeys as any)[key]} onChange={e => setLocalKeys((k: any) => ({ ...k, [key]: e.target.value }))} placeholder={placeholder} className="input" style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12 }} />
             </div>
           ))}
         </div>
-
-        <div className="p-3 rounded-lg bg-accent/5 border border-accent/20 text-xs text-text-secondary">
-          Keys are stored locally in your browser. Enable Read + Trade permissions on Bitget API for full functionality.
+        <div style={{ margin: '14px 0', padding: '10px 14px', borderRadius: 8, background: 'rgba(124,110,255,0.06)', border: '1px solid rgba(124,110,255,0.14)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+            <Server size={11} color="#7C6EFF" />
+            <span style={{ fontSize: 11, fontWeight: 600, color: '#7C6EFF' }}>Quick Setup</span>
+          </div>
+          <p style={{ fontSize: 10.5, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
+            Groq free key: console.groq.com → API Keys (100K tokens/day on 70B, 500K on 8B fast model).<br />
+            Bitget keys only needed for live trading — market data uses the free public API.
+          </p>
         </div>
-
-        <button onClick={handleSaveKeys} className="btn-primary w-full">
-          <Save size={14} />
+        <button onClick={() => { updateApiKeys(localKeys); toast.success('API keys saved') }} className="btn-primary" style={{ width: '100%', fontSize: 13, padding: '10px' }}>
           Save API Keys
         </button>
       </motion.div>

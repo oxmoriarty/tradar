@@ -1,38 +1,48 @@
-import clsx from 'clsx'
 import { Position } from '@/stores/tradingStore'
 import { formatPrice, formatPercent } from '@/lib/utils'
 
-interface Props {
-  position: Position
-  compact?: boolean
-}
+interface Props { position: Position; compact?: boolean }
 
 export default function PositionCard({ position: p, compact }: Props) {
   const isLong = p.side === 'long'
+  const pnlPos = p.unrealizedPnl >= 0
 
   if (compact) {
     return (
-      <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-background border border-border hover:border-accent/20 transition-colors">
-        <div className="flex items-center gap-2.5">
-          <div className={clsx(
-            'w-6 h-6 rounded flex items-center justify-center text-2xs font-bold shrink-0',
-            isLong ? 'bg-accent-green/10 text-accent-green' : 'bg-accent-red/10 text-accent-red'
-          )}>
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        padding: '9px 12px', borderRadius: 9,
+        background: 'var(--color-surface-2)',
+        border: '1px solid var(--color-border-subtle)',
+        transition: 'border-color 0.15s ease',
+      }}
+        onMouseEnter={e => (e.currentTarget as HTMLElement).style.borderColor = 'rgba(124,110,255,0.25)'}
+        onMouseLeave={e => (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-border-subtle)'}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{
+            width: 26, height: 26, borderRadius: 7, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 10, fontWeight: 800, flexShrink: 0,
+            background: isLong ? 'rgba(16,216,160,0.1)' : 'rgba(240,71,106,0.1)',
+            color: isLong ? '#10D8A0' : '#F0476A',
+          }}>
             {isLong ? 'L' : 'S'}
           </div>
           <div>
-            <div className="text-xs font-medium text-text-primary">{p.symbol.replace('USDT', '')}/USDT</div>
-            <div className="text-2xs text-text-muted">
-              <span className="mono">${formatPrice(p.entryPrice)}</span>
-              {p.leverage > 1 && <span className="ml-1 text-accent-yellow">{p.leverage}x</span>}
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-primary)', marginBottom: 1 }}>
+              {p.symbol.replace('USDT', '')}/USDT
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--color-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
+              ${formatPrice(p.entryPrice)}
+              {p.leverage > 1 && <span style={{ color: '#F5A623', marginLeft: 5 }}>{p.leverage}x</span>}
             </div>
           </div>
         </div>
-        <div className="text-right">
-          <div className={clsx('text-xs font-semibold mono', p.unrealizedPnl >= 0 ? 'positive' : 'negative')}>
-            {p.unrealizedPnl >= 0 ? '+' : ''}${Math.abs(p.unrealizedPnl).toFixed(2)}
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontSize: 13, fontWeight: 700, fontFamily: 'JetBrains Mono, monospace', color: pnlPos ? '#10D8A0' : '#F0476A' }}>
+            {pnlPos ? '+' : ''}${Math.abs(p.unrealizedPnl).toFixed(2)}
           </div>
-          <div className={clsx('text-2xs mono', p.unrealizedPnlPercent >= 0 ? 'positive' : 'negative')}>
+          <div style={{ fontSize: 10, fontFamily: 'JetBrains Mono, monospace', color: pnlPos ? '#10D8A0' : '#F0476A' }}>
             {formatPercent(p.unrealizedPnlPercent)}
           </div>
         </div>
@@ -41,25 +51,28 @@ export default function PositionCard({ position: p, compact }: Props) {
   }
 
   return (
-    <div className="card p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className={clsx(
-            'w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold border',
-            isLong ? 'bg-accent-green/10 border-accent-green/20 text-accent-green' : 'bg-accent-red/10 border-accent-red/20 text-accent-red'
-          )}>
+    <div className="card" style={{ padding: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{
+            width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 12, fontWeight: 800,
+            background: isLong ? 'rgba(16,216,160,0.1)' : 'rgba(240,71,106,0.1)',
+            border: `1px solid ${isLong ? 'rgba(16,216,160,0.2)' : 'rgba(240,71,106,0.2)'}`,
+            color: isLong ? '#10D8A0' : '#F0476A',
+          }}>
             {isLong ? 'L' : 'S'}
           </div>
           <div>
-            <div className="text-sm font-semibold text-text-primary">{p.symbol.replace('USDT', '')}/USDT</div>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span className="badge badge-purple text-2xs capitalize">{p.marketType}</span>
-              {p.leverage > 1 && <span className="badge badge-yellow text-2xs">{p.leverage}x</span>}
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text-primary)' }}>{p.symbol.replace('USDT', '')}/USDT</div>
+            <div style={{ fontSize: 10, color: 'var(--color-text-muted)', marginTop: 1 }}>
+              <span style={{ fontFamily: 'JetBrains Mono, monospace' }}>${formatPrice(p.entryPrice)}</span>
+              {p.leverage > 1 && <span style={{ color: '#F5A623', marginLeft: 6 }}>{p.leverage}x perp</span>}
             </div>
           </div>
         </div>
-        <div className={clsx('text-lg font-semibold mono', p.unrealizedPnl >= 0 ? 'positive' : 'negative')}>
-          {p.unrealizedPnl >= 0 ? '+' : ''}${Math.abs(p.unrealizedPnl).toFixed(2)}
+        <div style={{ fontSize: 16, fontWeight: 700, fontFamily: 'JetBrains Mono, monospace', color: pnlPos ? '#10D8A0' : '#F0476A' }}>
+          {pnlPos ? '+' : ''}${Math.abs(p.unrealizedPnl).toFixed(2)}
         </div>
       </div>
     </div>

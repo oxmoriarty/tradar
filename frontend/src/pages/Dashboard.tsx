@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { TrendingUp, TrendingDown, Activity, BarChart2, Zap, Clock, Target, Shield } from 'lucide-react'
+import { TrendingUp, TrendingDown, Activity, BarChart2, Target, Shield, ArrowUpRight } from 'lucide-react'
 import { useTradingStore } from '@/stores/tradingStore'
 import { useAppStore } from '@/stores/appStore'
 import { formatPercent, formatPrice, formatVolume, timeAgo } from '@/lib/utils'
@@ -9,203 +9,171 @@ import AgentStatusCard from '@/components/dashboard/AgentStatusCard'
 import PositionCard from '@/components/dashboard/PositionCard'
 import RecentTradesTable from '@/components/dashboard/RecentTradesTable'
 import NarrativeHeatmap from '@/components/dashboard/NarrativeHeatmap'
-import clsx from 'clsx'
+import { Link } from 'react-router-dom'
 
-const fadeUp = {
-  initial: { opacity: 0, y: 16 },
+const stagger = (i: number) => ({
+  initial: { opacity: 0, y: 12 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.4, ease: [0.16, 1, 0.3, 1] },
-}
+  transition: { duration: 0.35, delay: i * 0.06, ease: [0.16, 1, 0.3, 1] },
+})
 
 export default function Dashboard() {
-  const { portfolio, positions, trades, agentLogs, marketData, narratives, lastCycleAt } = useTradingStore()
-  const { agentStatus, paperTrading } = useAppStore()
+  const { portfolio, positions, trades, marketData, lastCycleAt } = useTradingStore()
+  const { agentStatus } = useAppStore()
   const openPositions = positions.filter(p => p.status === 'open')
-  const recentTrades = trades.slice(0, 5)
-  const btc = marketData['BTCUSDT']
-  const eth = marketData['ETHUSDT']
-  const sol = marketData['SOLUSDT']
+
+  // Safe access — data may not be loaded yet
+  const btc = marketData['BTCUSDT'] ?? null
+  const eth = marketData['ETHUSDT'] ?? null
+  const sol = marketData['SOLUSDT'] ?? null
+  const bnb = marketData['BNBUSDT'] ?? null
 
   const stats = [
     {
       label: 'Portfolio Value',
-      value: `$${portfolio.totalValue.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-      sub: formatPercent(portfolio.totalPnlPercent),
-      positive: portfolio.totalPnlPercent >= 0,
+      value: `$${(portfolio.totalValue ?? 10000).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      sub: `${(portfolio.totalPnlPercent ?? 0) >= 0 ? '+' : ''}${(portfolio.totalPnlPercent ?? 0).toFixed(2)}% all time`,
+      positive: (portfolio.totalPnlPercent ?? 0) >= 0,
       icon: TrendingUp,
     },
     {
-      label: 'Unrealized PnL',
-      value: `${portfolio.unrealizedPnl >= 0 ? '+' : ''}$${Math.abs(portfolio.unrealizedPnl).toFixed(2)}`,
-      sub: `${openPositions.length} open positions`,
-      positive: portfolio.unrealizedPnl >= 0,
+      label: 'Unrealized P&L',
+      value: `${(portfolio.unrealizedPnl ?? 0) >= 0 ? '+' : ''}$${Math.abs(portfolio.unrealizedPnl ?? 0).toFixed(2)}`,
+      sub: `${openPositions.length} open position${openPositions.length !== 1 ? 's' : ''}`,
+      positive: (portfolio.unrealizedPnl ?? 0) >= 0,
+      neutral: (portfolio.unrealizedPnl ?? 0) === 0,
       icon: Activity,
     },
     {
-      label: 'Realized PnL',
-      value: `${portfolio.realizedPnl >= 0 ? '+' : ''}$${Math.abs(portfolio.realizedPnl).toFixed(2)}`,
-      sub: `${portfolio.totalTrades} total trades`,
-      positive: portfolio.realizedPnl >= 0,
+      label: 'Realized P&L',
+      value: `${(portfolio.realizedPnl ?? 0) >= 0 ? '+' : ''}$${Math.abs(portfolio.realizedPnl ?? 0).toFixed(2)}`,
+      sub: `from ${portfolio.totalTrades ?? 0} trade${(portfolio.totalTrades ?? 0) !== 1 ? 's' : ''}`,
+      positive: (portfolio.realizedPnl ?? 0) >= 0,
+      neutral: (portfolio.realizedPnl ?? 0) === 0,
       icon: BarChart2,
     },
     {
       label: 'Win Rate',
-      value: `${portfolio.winRate.toFixed(1)}%`,
-      sub: `Sharpe: ${portfolio.sharpeRatio.toFixed(2)}`,
-      positive: portfolio.winRate >= 50,
+      value: `${(portfolio.winRate ?? 0).toFixed(1)}%`,
+      sub: `Sharpe ${(portfolio.sharpeRatio ?? 0).toFixed(2)}`,
+      positive: (portfolio.winRate ?? 0) >= 50,
+      neutral: (portfolio.totalTrades ?? 0) === 0,
       icon: Target,
     },
   ]
 
+  const marketItems = [btc, eth, sol, bnb]
+    .filter(Boolean)
+    .map((m, i) => ({ ...m!, sym: ['BTC','ETH','SOL','BNB'][i] }))
+
   return (
-    <div className="p-6 space-y-6 max-w-screen-2xl mx-auto">
+    <div style={{ padding: 24, maxWidth: 1600, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Header */}
-      <motion.div {...fadeUp} className="flex items-center justify-between">
+      <motion.div {...stagger(0)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h1 className="text-xl font-semibold text-text-primary">Dashboard</h1>
-          <p className="text-sm text-text-muted mt-0.5">
-            {lastCycleAt ? `Last updated ${timeAgo(lastCycleAt)}` : 'Waiting for agent to start'}
+          <h1 style={{ fontSize: 18, fontWeight: 650, color: 'var(--color-text-primary)', letterSpacing: '-0.02em' }}>Dashboard</h1>
+          <p style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>
+            {lastCycleAt ? `Updated ${timeAgo(lastCycleAt)}` : 'Start the agent to begin monitoring'}
           </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {paperTrading && <span className="badge badge-yellow">Paper Trading</span>}
-          <span className={clsx(
-            'badge',
-            agentStatus === 'running' ? 'badge-green' : agentStatus === 'paused' ? 'badge-yellow' : 'badge-muted'
-          )}>
-            <span className={clsx('w-1.5 h-1.5 rounded-full', agentStatus === 'running' ? 'bg-accent-green animate-pulse' : 'bg-current')} />
-            {agentStatus === 'running' ? 'Agent Live' : agentStatus === 'paused' ? 'Paused' : 'Idle'}
-          </span>
         </div>
       </motion.div>
 
-      {/* Stats Row */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-        className="grid grid-cols-2 lg:grid-cols-4 gap-4"
-      >
-        {stats.map((stat, i) => (
-          <div key={stat.label} className="card p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="label">{stat.label}</span>
-              <stat.icon size={14} className="text-text-muted" />
+      {/* KPI cards */}
+      <motion.div {...stagger(1)} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+        {stats.map((s) => (
+          <div key={s.label} className="stat-card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--color-text-muted)', letterSpacing: '0.07em', textTransform: 'uppercase' }}>{s.label}</span>
+              <s.icon size={13} color="var(--color-text-muted)" />
             </div>
-            <div>
-              <div className={clsx('text-xl font-semibold mono tabular-nums', stat.positive ? 'text-text-primary' : 'negative')}>
-                {stat.value}
-              </div>
-              <div className={clsx('text-xs mt-0.5 mono', stat.positive ? 'positive' : stat.sub.includes('open') || stat.sub.includes('trades') ? 'text-text-muted' : 'negative')}>
-                {stat.sub}
-              </div>
+            <div style={{ fontSize: 22, fontWeight: 700, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '-0.03em', color: s.neutral ? 'var(--color-text-primary)' : s.positive ? 'var(--color-text-primary)' : '#F0476A', marginBottom: 4 }}>
+              {s.value}
+            </div>
+            <div style={{ fontSize: 11, fontFamily: 'JetBrains Mono, monospace', color: s.neutral ? 'var(--color-text-muted)' : s.positive ? '#10D8A0' : '#F0476A' }}>
+              {s.sub}
             </div>
           </div>
         ))}
       </motion.div>
 
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Portfolio Chart - 2 cols */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="xl:col-span-2"
-        >
+      {/* Chart + Agent */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 16, minHeight: 280 }}>
+        <motion.div {...stagger(2)} style={{ minHeight: 280 }}>
           <PortfolioChart />
         </motion.div>
-
-        {/* Agent Status */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-        >
+        <motion.div {...stagger(3)}>
           <AgentStatusCard />
         </motion.div>
       </div>
 
-      {/* Markets Snapshot */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="card p-4"
-      >
-        <div className="flex items-center justify-between mb-4">
-          <div className="section-header">
-            <BarChart2 size={12} />
-            Market Overview
+      {/* Markets snapshot */}
+      <motion.div {...stagger(4)} className="card" style={{ padding: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <div className="section-header"><BarChart2 size={11} />Market Overview</div>
+          <Link to="/markets" style={{ fontSize: 11, color: '#7C6EFF', display: 'flex', alignItems: 'center', gap: 3, textDecoration: 'none' }}>
+            All markets <ArrowUpRight size={10} />
+          </Link>
+        </div>
+        {marketItems.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--color-text-muted)', fontSize: 12 }}>
+            Loading market data…
           </div>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          {[btc && { ...btc, displaySymbol: 'BTC' }, eth && { ...eth, displaySymbol: 'ETH' }, sol && { ...sol, displaySymbol: 'SOL' }]
-            .filter(Boolean).map((m: any) => (
-            <div key={m.symbol} className="bg-background rounded-lg p-3 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-semibold text-text-primary">{m.displaySymbol}/USDT</div>
-                <div className="text-lg font-semibold mono text-text-primary mt-0.5">
-                  ${formatPrice(m.price)}
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+            {marketItems.map((m) => (
+              <div key={m.symbol} style={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border-subtle)', borderRadius: 10, padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)', letterSpacing: '0.02em', marginBottom: 4 }}>{m.sym}/USDT</div>
+                  <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--color-text-primary)', fontFamily: 'JetBrains Mono, monospace', letterSpacing: '-0.02em', marginBottom: 2 }}>
+                    ${formatPrice(m.price)}
+                  </div>
+                  <div style={{ fontSize: 11, fontWeight: 600, fontFamily: 'JetBrains Mono, monospace', color: m.change24hPercent >= 0 ? '#10D8A0' : '#F0476A' }}>
+                    {formatPercent(m.change24hPercent)}
+                  </div>
                 </div>
-                <div className={clsx('text-xs mono font-medium', m.change24hPercent >= 0 ? 'positive' : 'negative')}>
-                  {formatPercent(m.change24hPercent)}
+                <div style={{ textAlign: 'right' }}>
+                  <MiniSparkline positive={m.change24hPercent >= 0} />
+                  <div style={{ fontSize: 10, color: 'var(--color-text-muted)', marginTop: 4, fontFamily: 'JetBrains Mono, monospace' }}>
+                    {formatVolume(m.volume24h)}
+                  </div>
                 </div>
               </div>
-              <div className="text-right">
-                <MiniSparkline positive={m.change24hPercent >= 0} />
-                <div className="text-2xs text-text-muted mt-1">{formatVolume(m.volume24h)}</div>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </motion.div>
 
-      {/* Bottom Row */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {/* Open Positions */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="card p-4"
-        >
-          <div className="section-header mb-4">
-            <Shield size={12} />
-            Open Positions
-            <span className="ml-auto badge badge-purple">{openPositions.length}</span>
+      {/* Positions + Narratives */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        <motion.div {...stagger(5)} className="card" style={{ padding: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+            <div className="section-header"><Shield size={11} />Open Positions</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="badge-purple badge">{openPositions.length}</span>
+              <Link to="/positions" style={{ fontSize: 11, color: '#7C6EFF', display: 'flex', alignItems: 'center', gap: 3, textDecoration: 'none' }}>
+                View all <ArrowUpRight size={10} />
+              </Link>
+            </div>
           </div>
           {openPositions.length === 0 ? (
-            <div className="text-center py-8">
-              <div className="text-text-muted text-sm">No open positions</div>
-              <div className="text-text-muted text-xs mt-1">Agent will open positions when opportunities arise</div>
+            <div style={{ textAlign: 'center', padding: '32px 0' }}>
+              <div style={{ fontSize: 13, color: 'var(--color-text-muted)' }}>No open positions</div>
+              <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 4 }}>Agent opens positions when high-confidence opportunities arise</div>
             </div>
           ) : (
-            <div className="space-y-2">
-              {openPositions.slice(0, 4).map(pos => (
-                <PositionCard key={pos.id} position={pos} compact />
-              ))}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {openPositions.slice(0, 4).map(pos => <PositionCard key={pos.id} position={pos} compact />)}
             </div>
           )}
         </motion.div>
-
-        {/* Narrative Heatmap */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-        >
+        <motion.div {...stagger(6)}>
           <NarrativeHeatmap />
         </motion.div>
       </div>
 
       {/* Recent Trades */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      >
-        <RecentTradesTable trades={recentTrades} />
+      <motion.div {...stagger(7)}>
+        <RecentTradesTable trades={trades.slice(0, 8)} />
       </motion.div>
     </div>
   )

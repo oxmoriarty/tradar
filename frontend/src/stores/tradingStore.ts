@@ -4,6 +4,7 @@ export type Side = 'long' | 'short'
 export type MarketType = 'spot' | 'perp'
 export type PositionStatus = 'open' | 'closed' | 'pending'
 export type TradeAction = 'open' | 'close' | 'modify' | 'tp_hit' | 'sl_hit'
+export type TechSignal = 'strong_buy' | 'buy' | 'neutral' | 'sell' | 'strong_sell'
 
 export interface Position {
   id: string
@@ -70,14 +71,14 @@ export interface MarketData {
   change24h: number
   change24hPercent: number
   volume24h: number
-  openInterest?: number
-  fundingRate?: number
   high24h: number
   low24h: number
+  openInterest?: number
+  fundingRate?: number
   marketCap?: number
   narrative?: string[]
   sentiment?: number
-  technicalSignal?: 'strong_buy' | 'buy' | 'neutral' | 'sell' | 'strong_sell'
+  technicalSignal?: TechSignal
 }
 
 export interface NarrativeSignal {
@@ -101,75 +102,40 @@ interface TradingState {
   agentThinking: string
   cycleCount: number
   lastCycleAt: string | null
-  setPositions: (positions: Position[]) => void
-  addPosition: (position: Position) => void
-  updatePosition: (id: string, updates: Partial<Position>) => void
+  setPositions: (p: Position[]) => void
+  addPosition: (p: Position) => void
+  updatePosition: (id: string, u: Partial<Position>) => void
   closePosition: (id: string) => void
-  addTrade: (trade: Trade) => void
-  addAgentLog: (log: AgentLog) => void
-  setPortfolio: (portfolio: PortfolioSnapshot) => void
-  setMarketData: (data: Record<string, MarketData>) => void
-  updateMarketData: (symbol: string, data: Partial<MarketData>) => void
-  setNarratives: (narratives: NarrativeSignal[]) => void
-  setAgentThinking: (text: string) => void
+  addTrade: (t: Trade) => void
+  addAgentLog: (l: AgentLog) => void
+  setPortfolio: (p: PortfolioSnapshot) => void
+  setMarketData: (d: Record<string, MarketData>) => void
+  updateMarketData: (sym: string, d: Partial<MarketData>) => void
+  setNarratives: (n: NarrativeSignal[]) => void
+  setAgentThinking: (t: string) => void
   incrementCycle: () => void
 }
 
 const defaultPortfolio: PortfolioSnapshot = {
-  totalValue: 10000,
-  availableBalance: 10000,
-  unrealizedPnl: 0,
-  realizedPnl: 0,
-  totalPnlPercent: 0,
-  openPositions: 0,
-  winRate: 0,
-  sharpeRatio: 0,
-  maxDrawdown: 0,
-  totalTrades: 0,
+  totalValue: 10000, availableBalance: 10000, unrealizedPnl: 0, realizedPnl: 0,
+  totalPnlPercent: 0, openPositions: 0, winRate: 0, sharpeRatio: 0, maxDrawdown: 0, totalTrades: 0,
 }
 
 export const useTradingStore = create<TradingState>((set) => ({
-  positions: [],
-  trades: [],
-  agentLogs: [],
-  portfolio: defaultPortfolio,
-  marketData: {},
-  narratives: [],
-  agentThinking: '',
-  cycleCount: 0,
-  lastCycleAt: null,
+  positions: [], trades: [], agentLogs: [],
+  portfolio: defaultPortfolio, marketData: {}, narratives: [],
+  agentThinking: '', cycleCount: 0, lastCycleAt: null,
 
   setPositions: (positions) => set({ positions }),
-  addPosition: (position) =>
-    set((s) => ({ positions: [position, ...s.positions] })),
-  updatePosition: (id, updates) =>
-    set((s) => ({
-      positions: s.positions.map((p) => (p.id === id ? { ...p, ...updates } : p)),
-    })),
-  closePosition: (id) =>
-    set((s) => ({
-      positions: s.positions.map((p) =>
-        p.id === id ? { ...p, status: 'closed' } : p
-      ),
-    })),
-  addTrade: (trade) =>
-    set((s) => ({ trades: [trade, ...s.trades].slice(0, 200) })),
-  addAgentLog: (log) =>
-    set((s) => ({ agentLogs: [log, ...s.agentLogs].slice(0, 500) })),
-  setPortfolio: (portfolio) => set({ portfolio }),
-  setMarketData: (data) => set({ marketData: data }),
-  updateMarketData: (symbol, data) =>
-    set((s) => ({
-      marketData: {
-        ...s.marketData,
-        [symbol]: { ...s.marketData[symbol], ...data },
-      },
-    })),
+  addPosition:  (position)  => set(s => ({ positions: [position, ...s.positions] })),
+  updatePosition: (id, u)   => set(s => ({ positions: s.positions.map(p => p.id === id ? { ...p, ...u } : p) })),
+  closePosition:  (id)      => set(s => ({ positions: s.positions.map(p => p.id === id ? { ...p, status: 'closed' } : p) })),
+  addTrade:    (trade)      => set(s => ({ trades: [trade, ...s.trades].slice(0, 500) })),
+  addAgentLog: (log)        => set(s => ({ agentLogs: [log, ...s.agentLogs].slice(0, 1000) })),
+  setPortfolio:   (portfolio) => set({ portfolio }),
+  setMarketData:  (data)      => set({ marketData: data }),
+  updateMarketData: (sym, d)  => set(s => ({ marketData: { ...s.marketData, [sym]: { ...s.marketData[sym], ...d } } })),
   setNarratives: (narratives) => set({ narratives }),
-  setAgentThinking: (text) => set({ agentThinking: text }),
-  incrementCycle: () =>
-    set((s) => ({
-      cycleCount: s.cycleCount + 1,
-      lastCycleAt: new Date().toISOString(),
-    })),
+  setAgentThinking: (t)       => set({ agentThinking: t }),
+  incrementCycle: ()          => set(s => ({ cycleCount: s.cycleCount + 1, lastCycleAt: new Date().toISOString() })),
 }))
